@@ -33,15 +33,47 @@ import RaddarChart from "./dashboard/RaddarChart";
 import PieChart from "./dashboard/PieChart";
 import BarChart from "./dashboard/BarChart";
 
-import {
-  listByDept,
-  listByLimit,
-  listByType,
-  listTypeArch,
-  listTypeSearch,
-  listYearSearch
-} from "@/api/system/viewChart";
-import { listSearchBar } from "@/api/system/search";
+// Mock数据
+const mockData = {
+  listByDept: [
+    { name: '人事部门', value: 1200 },
+    { name: '财务部门', value: 850 },
+    { name: '行政部门', value: 620 },
+    { name: '技术部门', value: 1450 },
+    { name: '市场部门', value: 780 }
+  ],
+  listByLimit: [
+    { name: '永久保存', value: 1500 },
+    { name: '长期保存(30年)', value: 2200 },
+    { name: '短期保存(10年)', value: 1800 }
+  ],
+  listByType: [
+    { name: '文书档案', value: 2100 },
+    { name: '会计档案', value: 950 },
+    { name: '科技档案', value: 780 },
+    { name: '声像档案', value: 520 },
+    { name: '电子档案', value: 1250 }
+  ],
+  listTypeArch: [
+    { name: '2022年', value: 1800 },
+    { name: '2023年', value: 2400 },
+    { name: '2024年', value: 1950 }
+  ],
+  listSearchBar: [
+    { name: '1月', value: 320 },
+    { name: '2月', value: 280 },
+    { name: '3月', value: 420 },
+    { name: '4月', value: 380 },
+    { name: '5月', value: 520 },
+    { name: '6月', value: 480 },
+    { name: '7月', value: 360 },
+    { name: '8月', value: 410 },
+    { name: '9月', value: 390 },
+    { name: '10月', value: 450 },
+    { name: '11月', value: 510 },
+    { name: '12月', value: 480 }
+  ]
+};
 
 var chartDatas = {
   // 数据组
@@ -71,6 +103,7 @@ var chartDatas = {
     seriesName: "总搜索次数"
   }
 };
+
 export default {
   name: "Index",
   components: {
@@ -95,69 +128,35 @@ export default {
     };
   },
   created() {
-    // 馆藏情况统计
-    listByDept().then(response => {
-      var array = response.data;
-      for (let i in array) {
-        this.count.archCount = this.count.archCount + array[i].value;
-        chartDatas.archData.seriesData.push({
-          value: array[i].value,
-          name: array[i].name
-        });
-        chartDatas.archData.xData.push(array[i].name);
-      }
-    });
-    // 档案期限统计
-    listByLimit().then(response => {
-      console.log(response);
-      var array = response.data;
-      for (let i in array) {
-        this.count.limitCount = this.count.limitCount + array[i].value;
-        chartDatas.limitData.seriesData.push({
-          value: array[i].value,
-          name: array[i].name
-        });
-        chartDatas.limitData.xData.push(array[i].name);
-      }
-    });
-    // 档案类型统计
-    listByType().then(response => {
-      var array = response.data;
-      for (let i in array) {
-        this.count.typeCount = this.count.typeCount + array[i].value;
-        chartDatas.typeData.seriesData.push({
-          value: array[i].value,
-          name: array[i].name
-        });
-        chartDatas.typeData.xData.push(array[i].name);
-      }
-    });
-    // 归档档案统计
-    listTypeArch().then(response => {
-      var array = response.data;
-      for (let i in array) {
-        this.count.typeArchCount = this.count.typeArchCount + array[i].value;
-        chartDatas.typeArchData.seriesData.push({
-          value: array[i].value,
-          name: array[i].name
-        });
-        chartDatas.typeArchData.xData.push(array[i].name);
-      }
-    });
-    // 搜索量请求
-    listSearchBar().then(response => {
-      var array = response.data;
-      for (let i in array) {
-        this.count.searchCount = this.count.searchCount + array[i].value;
-        chartDatas.searchData.seriesData.push({
-          value: array[i].value,
-          name: array[i].name
-        });
-        chartDatas.searchData.xData.push(array[i].name);
-      }
-    });
+    // 使用Mock数据 - 馆藏情况统计
+    this.processMockData('listByDept', 'archCount', 'archData');
+    
+    // 使用Mock数据 - 档案期限统计
+    this.processMockData('listByLimit', 'limitCount', 'limitData');
+    
+    // 使用Mock数据 - 档案类型统计
+    this.processMockData('listByType', 'typeCount', 'typeData');
+    
+    // 使用Mock数据 - 归档档案统计
+    this.processMockData('listTypeArch', 'typeArchCount', 'typeArchData');
+    
+    // 使用Mock数据 - 搜索量统计
+    this.processMockData('listSearchBar', 'searchCount', 'searchData');
   },
   methods: {
+    // 处理Mock数据的通用方法
+    processMockData(mockKey, countKey, chartKey) {
+      var array = mockData[mockKey];
+      for (let i in array) {
+        this.count[countKey] = this.count[countKey] + array[i].value;
+        chartDatas[chartKey].seriesData.push({
+          value: array[i].value,
+          name: array[i].name
+        });
+        chartDatas[chartKey].xData.push(array[i].name);
+      }
+    },
+    
     // 动态切换数据面板
     handleSetchartDatas(type) {
       this.chartData = chartDatas[type];
