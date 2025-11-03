@@ -1,454 +1,438 @@
 <template>
-  <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch">
-      <el-form-item label="菜单名称" prop="menuName">
-        <el-input
-          v-model="queryParams.menuName"
-          placeholder="请输入菜单名称"
-          clearable
-          size="small"
-          @keyup.enter.native="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="菜单状态" clearable size="small">
-          <el-option
-            v-for="dict in dict.type.sys_normal_disable"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
-
-    <el-row :gutter="10" class="mb8">
-      <el-col :span="1.5">
-        <el-button
-          type="primary"
-          plain
-          icon="el-icon-plus"
-          size="mini"
-          @click="handleAdd"
-          v-hasPermi="['system:menu:add']"
-        >新增</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="info"
-          plain
-          icon="el-icon-sort"
-          size="mini"
-          @click="toggleExpandAll"
-        >展开/折叠</el-button>
-      </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
-    </el-row>
+  <div class="menu-management">
+    <div class="menu-header">
+      <el-button type="primary" @click="handleAddMenu">{{ $t('menu.addMenu') }}</el-button>
+      <el-button @click="handleExpandAll">{{ $t('menu.expandAll') }}</el-button>
+      <el-button @click="handleCollapseAll">{{ $t('menu.collapseAll') }}</el-button>
+      <el-button @click="handleRefresh">{{ $t('menu.refresh') }}</el-button>
+      <el-input
+        v-model="searchText"
+        placeholder="{{ $t('menu.searchPlaceholder') }}"
+        style="width: 200px; margin-left: auto;"
+        clearable
+        @input="handleSearch"
+      >
+        <i slot="prefix" class="el-input__icon el-icon-search"></i>
+      </el-input>
+    </div>
 
     <el-table
-      v-if="refreshTable"
-      v-loading="loading"
-      :data="menuList"
-      row-key="menuId"
-      :default-expand-all="isExpandAll"
-      :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
+      :data="filteredMenuList"
+      :row-key="getRowKey"
+      :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+      style="width: 100%;"
+      border
     >
-      <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="160"></el-table-column>
-      <el-table-column prop="icon" label="图标" align="center" width="100">
+      <el-table-column prop="sort" label="{{ $t('menu.sort') }}" width="80" align="center">
         <template slot-scope="scope">
-          <svg-icon :icon-class="scope.row.icon" />
+          <el-input-number
+            v-model="scope.row.sort"
+            :min="0"
+            :max="999"
+            :disabled="scope.row.disabled"
+            @change="handleSortChange(scope.row)"
+          />
         </template>
       </el-table-column>
-      <el-table-column prop="orderNum" label="排序" width="60"></el-table-column>
-      <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true"></el-table-column>
-      <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true"></el-table-column>
-      <el-table-column prop="status" label="状态" width="80">
+
+      <el-table-column prop="title" label="{{ $t('menu.title') }}">
         <template slot-scope="scope">
-          <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
+          <div class="menu-title">
+            <svg-icon v-if="scope.row.icon" :icon-class="scope.row.icon" style="margin-right: 8px;" />
+            {{ scope.row.title }}
+            <el-tag v-if="scope.row.badge" :type="scope.row.badgeType || 'info'" size="mini" style="margin-left: 8px;">
+              {{ scope.row.badge }}
+            </el-tag>
+            <el-tag v-if="scope.row.locked" type="success" size="mini" style="margin-left: 8px;">
+              {{ $t('menu.locked') }}
+            </el-tag>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" align="center" prop="createTime">
+
+      <el-table-column prop="name" label="{{ $t('menu.name') }}" width="150" />
+      <el-table-column prop="path" label="{{ $t('menu.path') }}" width="200" />
+      <el-table-column prop="component" label="{{ $t('menu.component') }}" width="200" />
+
+      <el-table-column prop="hidden" label="{{ $t('menu.hidden') }}" width="100" align="center">
         <template slot-scope="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+          <el-switch v-model="scope.row.hidden" :disabled="scope.row.disabled" @change="handleHiddenChange(scope.row)" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+
+      <el-table-column prop="disabled" label="{{ $t('menu.disabled') }}" width="100" align="center">
         <template slot-scope="scope">
-          <el-button 
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
-            @click="handleUpdate(scope.row)"
-            v-hasPermi="['system:menu:edit']"
-          >修改</el-button>
-          <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-plus"
-            @click="handleAdd(scope.row)"
-            v-hasPermi="['system:menu:add']"
-          >新增</el-button>
-          <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
-            @click="handleDelete(scope.row)"
-            v-hasPermi="['system:menu:remove']"
-          >删除</el-button>
+          <el-switch v-model="scope.row.disabled" @change="handleDisabledChange(scope.row)" />
+        </template>
+      </el-table-column>
+
+      <el-table-column prop="alwaysShow" label="{{ $t('menu.alwaysShow') }}" width="120" align="center">
+        <template slot-scope="scope">
+          <el-switch v-model="scope.row.alwaysShow" :disabled="scope.row.disabled" @change="handleAlwaysShowChange(scope.row)" />
+        </template>
+      </el-table-column>
+
+      <el-table-column label="{{ $t('menu.operation') }}" width="200" align="center">
+        <template slot-scope="scope">
+          <el-button type="text" size="small" @click="handleAddSubMenu(scope.row)">
+            {{ $t('menu.addSubMenu') }}
+          </el-button>
+          <el-button type="text" size="small" @click="handleEditMenu(scope.row)">
+            {{ $t('menu.edit') }}
+          </el-button>
+          <el-button type="text" size="small" @click="handleDeleteMenu(scope.row)" :disabled="scope.row.disabled">
+            {{ $t('menu.delete') }}
+          </el-button>
+          <el-button type="text" size="small" @click="handleToggleLock(scope.row)" :disabled="scope.row.disabled">
+            {{ scope.row.locked ? $t('menu.unlock') : $t('menu.lock') }}
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <!-- 添加或修改菜单对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="680px" append-to-body>
-      <el-form ref="form" :model="form" :rules="rules" label-width="100px">
-        <el-row>
-          <el-col :span="24">
-            <el-form-item label="上级菜单">
-              <treeselect
-                v-model="form.parentId"
-                :options="menuOptions"
-                :normalizer="normalizer"
-                :show-count="true"
-                placeholder="选择上级菜单"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="菜单类型" prop="menuType">
-              <el-radio-group v-model="form.menuType">
-                <el-radio label="M">目录</el-radio>
-                <el-radio label="C">菜单</el-radio>
-                <el-radio label="F">按钮</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-          <el-col :span="24" v-if="form.menuType != 'F'">
-            <el-form-item label="菜单图标" prop="icon">
-              <el-popover
-                placement="bottom-start"
-                width="460"
-                trigger="click"
-                @show="$refs['iconSelect'].reset()"
-              >
-                <IconSelect ref="iconSelect" @selected="selected" />
-                <el-input slot="reference" v-model="form.icon" placeholder="点击选择图标" readonly>
-                  <svg-icon
-                    v-if="form.icon"
-                    slot="prefix"
-                    :icon-class="form.icon"
-                    class="el-input__icon"
-                    style="height: 32px;width: 16px;"
-                  />
-                  <i v-else slot="prefix" class="el-icon-search el-input__icon" />
-                </el-input>
-              </el-popover>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="菜单名称" prop="menuName">
-              <el-input v-model="form.menuName" placeholder="请输入菜单名称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="显示排序" prop="orderNum">
-              <el-input-number v-model="form.orderNum" controls-position="right" :min="0" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType != 'F'">
-            <el-form-item>
-              <span slot="label">
-                <el-tooltip content="选择是外链则路由地址需要以`http(s)://`开头" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                是否外链
+    <!-- 菜单编辑对话框 -->
+    <el-dialog
+      :title="dialogTitle"
+      :visible.sync="dialogVisible"
+      width="600px"
+      @close="handleDialogClose"
+    >
+      <el-form :model="formData" :rules="formRules" ref="formRef" label-width="100px">
+        <el-form-item label="{{ $t('menu.title') }}" prop="title">
+          <el-input v-model="formData.title" placeholder="{{ $t('menu.enterTitle') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.name') }}" prop="name">
+          <el-input v-model="formData.name" placeholder="{{ $t('menu.enterName') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.path') }}" prop="path">
+          <el-input v-model="formData.path" placeholder="{{ $t('menu.enterPath') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.component') }}">
+          <el-input v-model="formData.component" placeholder="{{ $t('menu.enterComponent') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.icon') }}">
+          <el-select v-model="formData.icon" placeholder="{{ $t('menu.selectIcon') }}" style="width: 100%;">
+            <el-option
+              v-for="icon in iconList"
+              :key="icon"
+              :label="icon"
+              :value="icon"
+            >
+              <span style="display: flex; align-items: center;">
+                <svg-icon :icon-class="icon" style="margin-right: 8px;" />
+                {{ icon }}
               </span>
-              <el-radio-group v-model="form.isFrame">
-                <el-radio label="0">是</el-radio>
-                <el-radio label="1">否</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType != 'F'">
-            <el-form-item prop="path">
-              <span slot="label">
-                <el-tooltip content="访问的路由地址，如：`user`，如外网地址需内链访问则以`http(s)://`开头" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                路由地址
-              </span>
-              <el-input v-model="form.path" placeholder="请输入路由地址" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType == 'C'">
-            <el-form-item prop="component">
-              <span slot="label">
-                <el-tooltip content="访问的组件路径，如：`system/user/index`，默认在`views`目录下" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                组件路径
-              </span>
-              <el-input v-model="form.component" placeholder="请输入组件路径" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType != 'M'">
-            <el-form-item>
-              <el-input v-model="form.perms" placeholder="请输入权限标识" maxlength="100" />
-              <span slot="label">
-                <el-tooltip content="控制器中定义的权限字符，如：@PreAuthorize(`@ss.hasPermi('system:user:list')`)" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                权限字符
-              </span>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType == 'C'">
-            <el-form-item>
-              <el-input v-model="form.query" placeholder="请输入路由参数" maxlength="255" />
-              <span slot="label">
-                <el-tooltip content='访问路由的默认传递参数，如：`{"id": 1, "name": "ry"}`' placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                路由参数
-              </span>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType == 'C'">
-            <el-form-item>
-              <span slot="label">
-                <el-tooltip content="选择是则会被`keep-alive`缓存，需要匹配组件的`name`和地址保持一致" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                是否缓存
-              </span>
-              <el-radio-group v-model="form.isCache">
-                <el-radio label="0">缓存</el-radio>
-                <el-radio label="1">不缓存</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType != 'F'">
-            <el-form-item>
-              <span slot="label">
-                <el-tooltip content="选择隐藏则路由将不会出现在侧边栏，但仍然可以访问" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                显示状态
-              </span>
-              <el-radio-group v-model="form.visible">
-                <el-radio
-                  v-for="dict in dict.type.sys_show_hide"
-                  :key="dict.value"
-                  :label="dict.value"
-                >{{dict.label}}</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" v-if="form.menuType != 'F'">
-            <el-form-item>
-              <span slot="label">
-                <el-tooltip content="选择停用则路由将不会出现在侧边栏，也不能被访问" placement="top">
-                <i class="el-icon-question"></i>
-                </el-tooltip>
-                菜单状态
-              </span>
-              <el-radio-group v-model="form.status">
-                <el-radio
-                  v-for="dict in dict.type.sys_normal_disable"
-                  :key="dict.value"
-                  :label="dict.value"
-                >{{dict.label}}</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </el-option>
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.badge') }}">
+          <el-input v-model="formData.badge" placeholder="{{ $t('menu.enterBadge') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.badgeType') }}">
+          <el-select v-model="formData.badgeType" placeholder="{{ $t('menu.selectBadgeType') }}" style="width: 100%;">
+            <el-option label="primary" value="primary" />
+            <el-option label="success" value="success" />
+            <el-option label="warning" value="warning" />
+            <el-option label="danger" value="danger" />
+            <el-option label="info" value="info" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.sort') }}">
+          <el-input-number v-model="formData.sort" :min="0" :max="999" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.hidden') }}">
+          <el-switch v-model="formData.hidden" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.disabled') }}">
+          <el-switch v-model="formData.disabled" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.alwaysShow') }}">
+          <el-switch v-model="formData.alwaysShow" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.redirect') }}">
+          <el-input v-model="formData.redirect" placeholder="{{ $t('menu.enterRedirect') }}" />
+        </el-form-item>
+
+        <el-form-item label="{{ $t('menu.permissions') }}">
+          <el-input v-model="formData.permissions" placeholder="{{ $t('menu.enterPermissions') }}" />
+        </el-form-item>
       </el-form>
+
       <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
+        <el-button @click="dialogVisible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="handleSubmit">
+          {{ $t('common.submit') }}
+        </el-button>
       </div>
     </el-dialog>
   </div>
 </template>
 
 <script>
-import { listMenu, getMenu, delMenu, addMenu, updateMenu } from "@/api/system/menu";
-import Treeselect from "@riophae/vue-treeselect";
-import "@riophae/vue-treeselect/dist/vue-treeselect.css";
-import IconSelect from "@/components/IconSelect";
+import { mapGetters } from 'vuex'
+import iconList from '@/utils/generator/icon.json'
+import { initMenuList, getMenuList, saveMenuList, addMenuItem, updateMenuItem, deleteMenuItem, sortMenuList, generateUniqueId, menuPathExists, menuNameExists } from '@/utils/menuInit'
 
 export default {
-  name: "Menu",
-  dicts: ['sys_show_hide', 'sys_normal_disable'],
-  components: { Treeselect, IconSelect },
+  name: 'MenuManagement',
   data() {
     return {
-      // 遮罩层
-      loading: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 菜单表格树数据
       menuList: [],
-      // 菜单树选项
-      menuOptions: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 是否展开，默认全部折叠
-      isExpandAll: false,
-      // 重新渲染表格状态
-      refreshTable: true,
-      // 查询参数
-      queryParams: {
-        menuName: undefined,
-        visible: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        menuName: [
-          { required: true, message: "菜单名称不能为空", trigger: "blur" }
+      filteredMenuList: [],
+      searchText: '',
+      dialogVisible: false,
+      dialogTitle: '',
+      formData: {},
+      formRules: {
+        title: [
+          { required: true, message: this.$t('menu.titleRequired'), trigger: 'blur' }
         ],
-        orderNum: [
-          { required: true, message: "菜单顺序不能为空", trigger: "blur" }
+        name: [
+          { required: true, message: this.$t('menu.nameRequired'), trigger: 'blur' },
+          { validator: this.validateMenuName, trigger: 'blur' }
         ],
         path: [
-          { required: true, message: "路由地址不能为空", trigger: "blur" }
+          { required: true, message: this.$t('menu.pathRequired'), trigger: 'blur' },
+          { validator: this.validateMenuPath, trigger: 'blur' }
         ]
-      }
-    };
+      },
+      iconList: [],
+      parentMenu: null,
+      maxMenuDepth: 5 // 最大菜单深度限制
+    }
+  },
+  computed: {
+    ...mapGetters(['sidebar'])
   },
   created() {
-    this.getList();
+    // 初始化菜单列表到localStorage
+    initMenuList()
+    this.loadMenuList()
+    this.loadIconList()
   },
   methods: {
-    // 选择图标
-    selected(name) {
-      this.form.icon = name;
+    loadMenuList() {
+      // 从localStorage获取菜单列表
+      this.menuList = getMenuList()
+      this.filteredMenuList = this.menuList
     },
-    /** 查询菜单列表 */
-    getList() {
-      this.loading = true;
-      listMenu(this.queryParams).then(response => {
-        this.menuList = this.handleTree(response.data, "menuId");
-        this.loading = false;
-      });
+    loadIconList() {
+      // 直接从本地JSON文件加载图标列表，并添加"el-icon-"前缀
+      this.iconList = iconList.map(icon => `el-icon-${icon}`)
     },
-    /** 转换菜单数据结构 */
-    normalizer(node) {
-      if (node.children && !node.children.length) {
-        delete node.children;
+    getRowKey(row) {
+      return row.id
+    },
+    handleAddMenu() {
+      this.parentMenu = null
+      this.dialogTitle = this.$t('menu.addMenu')
+      this.formData = {
+        id: generateUniqueId(this.menuList),
+        sort: 0,
+        hidden: false,
+        disabled: false,
+        alwaysShow: false,
+        children: []
       }
-      return {
-        id: node.menuId,
-        label: node.menuName,
-        children: node.children
-      };
+      this.dialogVisible = true
     },
-    /** 查询菜单下拉树结构 */
-    getTreeselect() {
-      listMenu().then(response => {
-        this.menuOptions = [];
-        const menu = { menuId: 0, menuName: '主类目', children: [] };
-        menu.children = this.handleTree(response.data, "menuId");
-        this.menuOptions.push(menu);
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        menuId: undefined,
-        parentId: 0,
-        menuName: undefined,
-        icon: undefined,
-        menuType: "M",
-        orderNum: undefined,
-        isFrame: "1",
-        isCache: "0",
-        visible: "0",
-        status: "0"
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.resetForm("queryForm");
-      this.handleQuery();
-    },
-    /** 新增按钮操作 */
-    handleAdd(row) {
-      this.reset();
-      this.getTreeselect();
-      if (row != null && row.menuId) {
-        this.form.parentId = row.menuId;
-      } else {
-        this.form.parentId = 0;
+    handleAddSubMenu(parentMenu) {
+      // 检查菜单深度
+      const depth = this.getMenuDepth(parentMenu)
+      if (depth >= this.maxMenuDepth) {
+        this.$message.warning(`菜单层级不能超过${this.maxMenuDepth}级`)
+        return
       }
-      this.open = true;
-      this.title = "添加菜单";
+
+      this.parentMenu = parentMenu
+      this.dialogTitle = this.$t('menu.addSubMenu')
+      this.formData = {
+        id: generateUniqueId(this.menuList),
+        parentId: parentMenu.id,
+        sort: parentMenu.children.length || 0,
+        hidden: false,
+        disabled: false,
+        alwaysShow: false,
+        children: []
+      }
+      this.dialogVisible = true
     },
-    /** 展开/折叠操作 */
-    toggleExpandAll() {
-      this.refreshTable = false;
-      this.isExpandAll = !this.isExpandAll;
-      this.$nextTick(() => {
-        this.refreshTable = true;
-      });
+    handleEditMenu(menu) {
+      this.parentMenu = null
+      this.dialogTitle = this.$t('menu.editMenu')
+      this.formData = JSON.parse(JSON.stringify(menu))
+      this.dialogVisible = true
     },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      this.getTreeselect();
-      getMenu(row.menuId).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改菜单";
-      });
+    handleDeleteMenu(menu) {
+      this.$confirm(this.$t('menu.deleteConfirm'), this.$t('common.confirm'), { 
+        type: 'warning'
+      }).then(() => {
+        // 删除菜单项
+        this.menuList = deleteMenuItem(this.menuList, menu.id)
+        // 保存到localStorage
+        this.updateMenuCache()
+        // 重新加载菜单列表
+        this.loadMenuList()
+        this.$message.success(this.$t('menu.deleteSuccess'))
+      }).catch(() => {}) 
     },
-    /** 提交按钮 */
-    submitForm: function() {
-      this.$refs["form"].validate(valid => {
+    handleToggleLock(menu) {
+      menu.locked = !menu.locked
+      this.updateMenuCache()
+    },
+    handleSortChange(menu) {
+      this.updateMenuCache()
+    },
+    handleHiddenChange(menu) {
+      this.updateMenuCache()
+    },
+    handleDisabledChange(menu) {
+      this.updateMenuCache()
+    },
+    handleAlwaysShowChange(menu) {
+      this.updateMenuCache()
+    },
+    handleSubmit() {
+      this.$refs.formRef.validate((valid) => {
         if (valid) {
-          if (this.form.menuId != undefined) {
-            updateMenu(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
+          const menuData = JSON.parse(JSON.stringify(this.formData))
+          delete menuData.children
+
+          if (menuData.id) {
+            // 更新菜单项
+            this.menuList = updateMenuItem(this.menuList, menuData)
           } else {
-            addMenu(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
+            // 添加菜单项
+            const parentId = this.parentMenu ? this.parentMenu.id : '0'
+            this.menuList = addMenuItem(this.menuList, parentId, menuData)
+          }
+
+          // 排序菜单列表
+          this.menuList = sortMenuList(this.menuList)
+          // 保存到localStorage
+          this.updateMenuCache()
+          // 关闭对话框并重新加载菜单列表
+          this.dialogVisible = false
+          this.loadMenuList()
+          this.$message.success(this.$t('menu.operationSuccess'))
+        }
+      })
+    },
+    handleDialogClose() {
+      this.formData = {}
+      if (this.$refs.formRef) {
+        this.$refs.formRef.resetFields()
+      }
+    },
+    handleExpandAll() {
+      this.$nextTick(() => {
+        this.$refs.table.store.states.tree.expandAll = true
+      })
+    },
+    handleCollapseAll() {
+      this.$nextTick(() => {
+        this.$refs.table.store.states.tree.expandAll = false
+      })
+    },
+    handleRefresh() {
+      this.loadMenuList()
+    },
+    handleSearch() {
+      if (!this.searchText) {
+        this.filteredMenuList = this.menuList
+        return
+      }
+
+      const filterMenu = (menuList) => {
+        return menuList.filter(menu => {
+          if (menu.title.includes(this.searchText)) {
+            return true
+          }
+          if (menu.children && menu.children.length > 0) {
+            menu.children = filterMenu(menu.children)
+            return menu.children.length > 0
+          }
+          return false
+        })
+      }
+
+      this.filteredMenuList = filterMenu(JSON.parse(JSON.stringify(this.menuList)))
+    },
+    updateMenuCache() {
+      // 更新菜单缓存
+      saveMenuList(this.menuList)
+      // 通知侧边栏更新菜单
+      this.$store.dispatch('app/updateMenuList', this.menuList)
+    },
+    validateMenuName(rule, value, callback) {
+      if (menuNameExists(this.menuList, value)) {
+        callback(new Error(this.$t('menu.nameExists')))
+      } else {
+        callback()
+      }
+    },
+    validateMenuPath(rule, value, callback) {
+      if (menuPathExists(this.menuList, value)) {
+        callback(new Error(this.$t('menu.pathExists')))
+      } else {
+        callback()
+      }
+    },
+    getMenuDepth(menuItem) {
+      let depth = 1
+      while (menuItem.parentId) {
+        depth++
+        menuItem = this.findMenuItemById(this.menuList, menuItem.parentId)
+        if (!menuItem) break
+      }
+      return depth
+    },
+    findMenuItemById(menuList, id) {
+      for (const menuItem of menuList) {
+        if (menuItem.id === id) {
+          return menuItem
+        }
+        if (menuItem.children && menuItem.children.length > 0) {
+          const found = this.findMenuItemById(menuItem.children, id)
+          if (found) {
+            return found
           }
         }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      this.$modal.confirm('是否确认删除名称为"' + row.menuName + '"的数据项？').then(function() {
-        return delMenu(row.menuId);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
+      }
+      return null
     }
   }
-};
+}
 </script>
+
+<style scoped>
+.menu-management {
+  padding: 20px;
+}
+
+.menu-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.menu-title {
+  display: flex;
+  align-items: center;
+}
+
+.dialog-footer {
+  text-align: right;
+}
+</style>
