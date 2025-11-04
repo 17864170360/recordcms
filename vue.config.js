@@ -41,6 +41,22 @@ module.exports = {
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''
         }
+      },
+      // 额外添加的代理规则，用于处理 /getRouters 请求
+      '/getRouters': {
+        target: `http://localhost:8082`,
+        changeOrigin: true,
+        pathRewrite: {
+          '^/getRouters': '/getRouters'
+        }
+      },
+      // 添加系统接口代理
+      '/system': {
+        target: `http://localhost:8082`,
+        changeOrigin: true,
+        pathRewrite: {
+          '^/system': '/system'
+        }
       }
     },
     disableHostCheck: true
@@ -54,6 +70,9 @@ module.exports = {
   },
   configureWebpack: {
     name: name,
+    entry: {
+      app: './src/main.js'
+    },
     resolve: {
       alias: {
         '@': resolve('src')
