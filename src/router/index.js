@@ -51,26 +51,30 @@ export const constantRoutes = [
       {
         path: 'home',
         component: () => import('@/views/client/home/index'),
-        name: 'Home',
-        hidden: true
+        name: 'ClientHome',
+        hidden: true,
+        meta: { title: '客户端首页' }
       },
       {
         path: 'borcart',
         component: () => import('@/views/client/borcart/index'),
         name: 'BorCart',
-        hidden: true
+        hidden: true,
+        meta: { title: '借阅车' }
       },
       {
         path: 'myborrow',
         component: () => import('@/views/client/myborrow/index'),
         name: 'Myborrow',
-        hidden: true
+        hidden: true,
+        meta: { title: '我的借阅' }
       },
       {
         path: 'profile',
         component: () => import('@/views/system/user/profile/index'),
-        name: 'Profile',
-        hidden: true
+        name: 'ClientProfile',
+        hidden: true,
+        meta: { title: '个人资料' }
       }
     ]
   },
@@ -129,6 +133,251 @@ export const constantRoutes = [
 
 // 动态路由，基于用户权限动态去加载
 export const dynamicRoutes = [
+  // 系统管理
+  {
+    path: '/system',
+    component: Layout,
+    redirect: 'noRedirect',
+    name: 'System',
+    meta: { title: '系统管理', icon: 'system' },
+    children: [
+      // 用户管理
+      {
+        path: 'user',
+        component: () => import('@/views/system/user/index'),
+        name: 'User',
+        meta: { title: '用户管理', icon: 'user', permissions: ['system:user:list'] }
+      },
+      // 角色管理
+      {
+        path: 'role',
+        component: () => import('@/views/system/role/index'),
+        name: 'Role',
+        meta: { title: '角色管理', icon: 'role', permissions: ['system:role:list'] }
+      },
+      // 部门管理
+      {
+        path: 'dept',
+        component: () => import('@/views/system/dept/index'),
+        name: 'Dept',
+        meta: { title: '部门管理', icon: 'dept', permissions: ['system:dept:list'] }
+      },
+      // 岗位管理
+      {
+        path: 'post',
+        component: () => import('@/views/system/post/index'),
+        name: 'Post',
+        meta: { title: '岗位管理', icon: 'post', permissions: ['system:post:list'] }
+      },
+      // 菜单管理
+      {
+        path: 'menu',
+        component: () => import('@/views/system/menu/index'),
+        name: 'Menu',
+        meta: { title: '菜单管理', icon: 'menu', permissions: ['system:menu:list'] }
+      },
+      // 字典管理
+      {
+        path: 'dict',
+        component: () => import('@/views/system/dict/index'),
+        name: 'Dict',
+        meta: { title: '字典管理', icon: 'dict', permissions: ['system:dict:list'] }
+      },
+      // 配置管理
+      {
+        path: 'config',
+        component: () => import('@/views/system/config/index'),
+        name: 'Config',
+        meta: { title: '配置管理', icon: 'config', permissions: ['system:config:list'] }
+      },
+      // 通知公告
+      {
+        path: 'notice',
+        component: () => import('@/views/system/notice/index'),
+        name: 'Notice',
+        meta: { title: '通知公告', icon: 'notice', permissions: ['system:notice:list'] }
+      },
+      // 档案类型管理
+      {
+        path: 'type',
+        component: () => import('@/views/system/type/index'),
+        name: 'FileType',
+        meta: { title: '档案类型管理', icon: 'file', permissions: ['system:type:list'] }
+      },
+      // 大屏展示
+      {
+        path: 'bigScreen',
+        component: () => import('@/views/system/bigScreen/index'),
+        name: 'BigScreen',
+        meta: { title: '大屏展示', icon: 'dashboard', permissions: ['system:bigScreen:view'] }
+      },
+      // ES搜索
+      {
+        path: 'esSearch',
+        component: () => import('@/views/system/esSearch/index'),
+        name: 'EsSearch',
+        meta: { title: 'ES搜索', icon: 'search', permissions: ['system:esSearch:search'] }
+      }
+    ]
+  },
+  
+  // 档案管理
+  {
+    path: '/archive',
+    component: Layout,
+    redirect: 'noRedirect',
+    name: 'Archive',
+    meta: { title: '档案管理', icon: 'archive' },
+    children: [
+      // 档案文件管理
+      {
+        path: 'archFileHome',
+        component: () => import('@/views/system/archFileHome/index'),
+        name: 'ArchFileHome',
+        meta: { title: '档案文件管理', icon: 'file', permissions: ['system:archFile:list'] }
+      },
+      // 档案册管理
+      {
+        path: 'bookHome',
+        component: () => import('@/views/system/bookHome/index'),
+        name: 'BookHome',
+        meta: { title: '档案册管理', icon: 'book', permissions: ['system:bookHome:list'] }
+      },
+      // 借阅管理
+      {
+        path: 'borrowHome',
+        component: () => import('@/views/system/borrowHome/index'),
+        name: 'BorrowHome',
+        meta: { title: '借阅管理', icon: 'borrow', permissions: ['system:borrowHome:list'] }
+      }
+    ]
+  },
+  
+  // 监控管理
+  {
+    path: '/monitor',
+    component: Layout,
+    redirect: 'noRedirect',
+    name: 'Monitor',
+    meta: { title: '监控管理', icon: 'monitor' },
+    children: [
+      // 在线用户
+      {
+        path: 'online',
+        component: () => import('@/views/monitor/online/index'),
+        name: 'Online',
+        meta: { title: '在线用户', icon: 'online', permissions: ['monitor:online:list'] }
+      },
+      // 登录日志
+      {
+        path: 'logininfor',
+        component: () => import('@/views/monitor/logininfor/index'),
+        name: 'Logininfor',
+        meta: { title: '登录日志', icon: 'logininfor', permissions: ['monitor:logininfor:list'] }
+      },
+      // 操作日志
+      {
+        path: 'operlog',
+        component: () => import('@/views/monitor/operlog/index'),
+        name: 'Operlog',
+        meta: { title: '操作日志', icon: 'operlog', permissions: ['monitor:operlog:list'] }
+      },
+      // 定时任务
+      {
+        path: 'job',
+        component: () => import('@/views/monitor/job/index'),
+        name: 'Job',
+        meta: { title: '定时任务', icon: 'job', permissions: ['monitor:job:list'] }
+      },
+      // 缓存监控
+      {
+        path: 'cache',
+        component: () => import('@/views/monitor/cache/index'),
+        name: 'Cache',
+        meta: { title: '缓存监控', icon: 'cache', permissions: ['monitor:cache:list'] }
+      },
+      // 服务器监控
+      {
+        path: 'server',
+        component: () => import('@/views/monitor/server/index'),
+        name: 'Server',
+        meta: { title: '服务器监控', icon: 'server', permissions: ['monitor:server:list'] }
+      },
+      // Druid监控
+      {
+        path: 'druid',
+        component: () => import('@/views/monitor/druid/index'),
+        name: 'Druid',
+        meta: { title: 'Druid监控', icon: 'druid', permissions: ['monitor:druid:list'] }
+      }
+    ]
+  },
+  
+  // 工具管理
+  {
+    path: '/tool',
+    component: Layout,
+    redirect: 'noRedirect',
+    name: 'Tool',
+    meta: { title: '工具管理', icon: 'tool' },
+    children: [
+      // 代码生成
+      {
+        path: 'gen',
+        component: () => import('@/views/tool/gen/index'),
+        name: 'Gen',
+        meta: { title: '代码生成', icon: 'code', permissions: ['tool:gen:list'] }
+      },
+      // 构建工具
+      {
+        path: 'build',
+        component: () => import('@/views/tool/build/index'),
+        name: 'Build',
+        meta: { title: '构建工具', icon: 'build', permissions: ['tool:build:build'] }
+      },
+      // 系统属性
+      {
+        path: 'prop',
+        component: () => import('@/views/tool/prop/index'),
+        name: 'Prop',
+        meta: { title: '系统属性', icon: 'prop', permissions: ['tool:prop:list'] }
+      },
+      // 数据库表
+      {
+        path: 'table',
+        component: () => import('@/views/tool/table/index'),
+        name: 'Table',
+        meta: { title: '数据库表', icon: 'table', permissions: ['tool:table:list'] }
+      },
+      // Swagger文档
+      {
+        path: 'swagger',
+        component: () => import('@/views/tool/swagger/index'),
+        name: 'Swagger',
+        meta: { title: 'Swagger文档', icon: 'swagger', permissions: ['tool:swagger:view'] }
+      }
+    ]
+  },
+  
+  // 组件管理
+  {
+    path: '/components',
+    component: Layout,
+    redirect: 'noRedirect',
+    name: 'Components',
+    meta: { title: '组件管理', icon: 'component' },
+    children: [
+      // 图标管理
+      {
+        path: 'icons',
+        component: () => import('@/views/components/icons/index'),
+        name: 'Icons',
+        meta: { title: '图标管理', icon: 'icon', permissions: ['components:icons:view'] }
+      }
+    ]
+  },
+  
+  // 特殊路由 - 用户授权角色
   {
     path: '/system/user-auth',
     component: Layout,
@@ -143,6 +392,7 @@ export const dynamicRoutes = [
       }
     ]
   },
+  // 特殊路由 - 角色授权用户
   {
     path: '/system/role-auth',
     component: Layout,
@@ -157,6 +407,7 @@ export const dynamicRoutes = [
       }
     ]
   },
+  // 特殊路由 - 字典数据
   {
     path: '/system/dict-data',
     component: Layout,
@@ -171,6 +422,7 @@ export const dynamicRoutes = [
       }
     ]
   },
+  // 特殊路由 - 任务日志
   {
     path: '/monitor/job-log',
     component: Layout,
@@ -185,6 +437,7 @@ export const dynamicRoutes = [
       }
     ]
   },
+  // 特殊路由 - 修改生成配置
   {
     path: '/tool/gen-edit',
     component: Layout,
@@ -198,6 +451,13 @@ export const dynamicRoutes = [
         meta: { title: '修改生成配置', activeMenu: '/tool/gen' }
       }
     ]
+  },
+  
+  // 404页面必须放在最后
+  {
+    path: '*',
+    redirect: '/404',
+    hidden: true
   }
 ]
 
